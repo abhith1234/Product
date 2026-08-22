@@ -11,4 +11,6 @@ public class SearchRequestDto {
     private Integer pageSize;
     private Integer pageNumber;
     private List<SortParam> sortParams =  new ArrayList<>();
+    private String category;
+    private String brand;
 }

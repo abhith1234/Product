@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
+@CrossOrigin(origins = "http://localhost:4200")
 public class MasterController {
 
     @Autowired
@@ -31,12 +32,22 @@ public class MasterController {
         return from(brandService.createBrand(from(dto)));
     }
 
-    @GetMapping("/categories")
+    @PutMapping("/category")
+    public CategoryDto updateCategory(@RequestBody CategoryDto dto) {
+        return from(categoryService.createCategory(from(dto)));
+    }
+
+    @PutMapping("/brand")
+    public BrandDto updateBrand(@RequestBody BrandDto dto) {
+        return from(brandService.createBrand(from(dto)));
+    }
+
+    @GetMapping("/category")
     public List<CategoryDto> listCategories() {
         return categoryService.getCategories().stream().map(this::from).collect(Collectors.toList());
     }
 
-    @GetMapping("/brands")
+    @GetMapping("/brand")
     public List<BrandDto> listBrands() {
         return brandService.getBrands().stream().map(this::from).collect(Collectors.toList());
     }

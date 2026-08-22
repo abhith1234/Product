@@ -94,10 +94,11 @@ public class OrderService implements IOrderService{
     }
 
     @Transactional
-    public Order confirmPayment(Long orderId) {
+    public Order confirmPayment(Long orderId, String transactionId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalStateException("Order not found with id: " + orderId));
         order.getOrderState().confirmPayment(order);
+        order.setTransactionId(transactionId);
         return orderRepository.save(order);
     }
 

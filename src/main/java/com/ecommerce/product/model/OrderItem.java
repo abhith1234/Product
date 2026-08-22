@@ -15,4 +15,5 @@ public class OrderItem extends Base{
     private Product product;
     private Integer quantity;
     private Double priceAtPurchase;
+    private
 }

@@ -32,9 +32,9 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(order);
     }
 
-    @PostMapping("/{orderId}/confirm-payment")
-    public ResponseEntity<Order> confirmPayment(@PathVariable Long orderId) {
-        Order order = orderService.confirmPayment(orderId);
+    @GetMapping("/{orderId}/confirm-payment")
+    public ResponseEntity<Order> confirmPayment(@PathVariable Long orderId, @RequestParam("transaction_id") String transactionId) {
+        Order order = orderService.confirmPayment(orderId, transactionId);
         return ResponseEntity.ok(order);
     }
 

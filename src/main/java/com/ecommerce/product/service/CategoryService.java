@@ -18,8 +18,14 @@ public class CategoryService implements ICategoryService {
         if (category.getId() == null) {
             return categoryRepo.save(category);
         }
-        // if id provided, attempt to save/update
-        return categoryRepo.save(category);
+        Category existingCategory = categoryRepo.findById(category.getId()).orElse(null);
+        if (existingCategory != null) {
+            existingCategory.setTitle(category.getTitle());
+            existingCategory.setDescription(category.getDescription());
+            return categoryRepo.save(existingCategory);
+        } else {
+            throw new IllegalStateException("Category with id " + category.getId() + " does not exist.");
+        }
     }
 
     @Override

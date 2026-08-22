@@ -11,4 +11,5 @@ public class ProductDto {
     private Double price;
     private CategoryDto category;
     private BrandDto brand;
+    private Long quantity;
 }

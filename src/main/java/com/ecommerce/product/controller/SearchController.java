@@ -20,6 +20,6 @@ public class SearchController {
     public Page<Product> searchProducts(@RequestBody SearchRequestDto searchRequestDto) {
         return searchService.searchProducts(searchRequestDto.getQuery(),
                 searchRequestDto.getPageSize(),
-                searchRequestDto.getPageNumber());
+                searchRequestDto.getPageNumber(), searchRequestDto.getCategory(), searchRequestDto.getBrand());
     }
 }

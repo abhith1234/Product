@@ -85,6 +85,7 @@ public class ProductController {
         productDto.setDescription(product.getDescription());
         productDto.setPrice(product.getPrice());
         productDto.setImageUrl(product.getImageUrl());
+        productDto.setQuantity(product.getQuantity());
         if(product.getCategory() != null) {
             CategoryDto categoryDto = new CategoryDto();
             categoryDto.setDescription(product.getCategory().getDescription());
@@ -109,6 +110,7 @@ public class ProductController {
         product.setPrice(productDto.getPrice());
         product.setImageUrl(productDto.getImageUrl());
         product.setDescription(productDto.getDescription());
+        product.setQuantity(productDto.getQuantity());
         if(productDto.getCategory() != null) {
             Category category = new Category();
             category.setTitle(productDto.getCategory().getTitle());
