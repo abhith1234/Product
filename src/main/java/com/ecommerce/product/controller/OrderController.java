@@ -38,21 +38,27 @@ public class OrderController {
         return ResponseEntity.ok(order);
     }
 
-    @PostMapping("/{orderId}/cancel-payment")
-    public ResponseEntity<Order> cancelPayment(@PathVariable Long orderId) {
-        Order order = orderService.cancelPayment(orderId);
+    @PostMapping("/items/{orderItemId}/cancel-payment")
+    public ResponseEntity<Order> cancelPayment(@PathVariable Long orderItemId) {
+        Order order = orderService.cancelPayment(orderItemId);
         return ResponseEntity.ok(order);
     }
 
-    @PostMapping("/{orderId}/ship")
-    public ResponseEntity<Order> shipOrder(@PathVariable Long orderId) {
-        Order order = orderService.shipOrder(orderId);
+    @PostMapping("/{orderId}/failed")
+    public ResponseEntity<Order> orderFailed(@PathVariable Long orderId){
+        Order order = orderService.failedOrder(orderId);
         return ResponseEntity.ok(order);
     }
 
-    @PostMapping("/{orderId}/deliver")
-    public ResponseEntity<Order> deliverOrder(@PathVariable Long orderId) {
-        Order order = orderService.deliverOrder(orderId);
+    @PostMapping("/items/{orderItemId}/ship")
+    public ResponseEntity<Order> shipOrder(@PathVariable Long orderItemId) {
+        Order order = orderService.shipOrder(orderItemId);
+        return ResponseEntity.ok(order);
+    }
+
+    @PostMapping("/items/{orderItemId}/deliver")
+    public ResponseEntity<Order> deliverOrder(@PathVariable Long orderItemId) {
+        Order order = orderService.deliverOrder(orderItemId);
         return ResponseEntity.ok(order);
     }
 

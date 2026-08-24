@@ -2,6 +2,7 @@ package com.ecommerce.product.service;
 
 import com.ecommerce.product.model.*;
 import com.ecommerce.product.repo.CartRepo;
+import com.ecommerce.product.repo.OrderItemRepo;
 import com.ecommerce.product.repo.OrderRepo;
 import com.ecommerce.product.repo.ProductRepo;
 import jakarta.transaction.Transactional;
@@ -22,6 +23,9 @@ public class OrderService implements IOrderService{
     private OrderRepo orderRepository;
 
     @Autowired
+    private OrderItemRepo orderItemRepository;
+
+    @Autowired
     private ProductRepo productRepository;
 
     @Override
@@ -32,7 +36,6 @@ public class OrderService implements IOrderService{
     @Override
     @Transactional
     public Order checkout(Long userId, String address) {
-        // 1. Fetch the active cart
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException("No active cart found for this user"));
 
@@ -40,7 +43,6 @@ public class OrderService implements IOrderService{
             throw new IllegalStateException("Cannot checkout an empty cart");
         }
 
-        // 2. Create and populate the Order entity
         Order order = new Order();
         order.setItems(new ArrayList<>());
         order.setUserId(userId);
@@ -49,13 +51,12 @@ public class OrderService implements IOrderService{
 
         Double totalAmount = 0.0;
 
-        // 3. Validate quantity and calculate totalAmount in single pass
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
             Integer requiredQuantity = cartItem.getQuantity();
-            
+
             if (product.getQuantity() < requiredQuantity) {
-                throw new IllegalStateException("Insufficient quantity for product: " + product.getTitle() + 
+                throw new IllegalStateException("Insufficient quantity for product: " + product.getTitle() +
                     ". Available: " + product.getQuantity() + ", Required: " + requiredQuantity);
             }
 
@@ -63,6 +64,8 @@ public class OrderService implements IOrderService{
             orderItem.setOrder(order);
             orderItem.setProduct(product);
             orderItem.setQuantity(requiredQuantity);
+            orderItem.setStatus(OrderItemStatus.PENDING);
+            orderItem.setOrderItemState(new com.ecommerce.product.orderstate.PendingState());
 
             Double currentPrice = product.getPrice();
             orderItem.setPriceAtPurchase(currentPrice);
@@ -74,11 +77,10 @@ public class OrderService implements IOrderService{
         }
 
         order.setTotalAmount(totalAmount);
+        order.setStatus(OrderStatus.PENDING);
 
-        // 4. Save the order (CascadeType.ALL will automatically save order items)
         Order savedOrder = orderRepository.save(order);
 
-        // 5. Update product quantities in batch after successful order creation
         List<Product> productsToUpdate = new ArrayList<>();
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
@@ -87,7 +89,6 @@ public class OrderService implements IOrderService{
         }
         productRepository.saveAll(productsToUpdate);
 
-        // 6. Delete the cart from MySQL
         cartRepository.delete(cart);
 
         return savedOrder;
@@ -97,33 +98,105 @@ public class OrderService implements IOrderService{
     public Order confirmPayment(Long orderId, String transactionId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalStateException("Order not found with id: " + orderId));
-        order.getOrderState().confirmPayment(order);
+        if (order.getItems() == null || order.getItems().isEmpty()) {
+            throw new IllegalStateException("Order has no items to update");
+        }
+
+        for (OrderItem item : order.getItems()) {
+            item.getOrderItemState().confirmPayment(item);
+        }
+
+        order.setStatus(resolveOrderStatus(order));
         order.setTransactionId(transactionId);
         return orderRepository.save(order);
     }
 
-    @Transactional
-    public Order cancelPayment(Long orderId) {
+    public Order failedOrder(Long orderId){
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new IllegalStateException("Order not found with id: " + orderId));
-        order.getOrderState().cancelPayment(order);
+                .orElseThrow(()-> new IllegalStateException("Order not found with id: " + orderId));
+        if(order.getItems()==null || order.getItems().isEmpty()){
+            throw new IllegalStateException("Order has no items to update");
+        }
+
+        for(OrderItem item: order.getItems()) {
+            item.getOrderItemState().failed(item);
+        }
+        order.setStatus(resolveOrderStatus(order));
         return orderRepository.save(order);
     }
 
     @Transactional
-    public Order shipOrder(Long orderId) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new IllegalStateException("Order not found with id: " + orderId));
-        order.getOrderState().ship(order);
+    public Order cancelPayment(Long orderItemId) {
+        OrderItem item = orderItemRepository.findById(orderItemId)
+                .orElseThrow(() -> new IllegalStateException("Order item not found with id: " + orderItemId));
+
+        item.getOrderItemState().cancelPayment(item);
+
+        Order order = item.getOrder();
+        if (order == null) {
+            throw new IllegalStateException("Order item is not associated with an order");
+        }
+        order.setStatus(resolveOrderStatus(order));
         return orderRepository.save(order);
     }
 
     @Transactional
-    public Order deliverOrder(Long orderId) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new IllegalStateException("Order not found with id: " + orderId));
-        order.getOrderState().deliver(order);
+    public Order shipOrder(Long orderItemId) {
+        OrderItem item = orderItemRepository.findById(orderItemId)
+                .orElseThrow(() -> new IllegalStateException("Order item not found with id: " + orderItemId));
+
+        item.getOrderItemState().ship(item);
+
+        Order order = item.getOrder();
+        if (order == null) {
+            throw new IllegalStateException("Order item is not associated with an order");
+        }
+        order.setStatus(resolveOrderStatus(order));
         return orderRepository.save(order);
+    }
+
+    @Transactional
+    public Order deliverOrder(Long orderItemId) {
+        OrderItem item = orderItemRepository.findById(orderItemId)
+                .orElseThrow(() -> new IllegalStateException("Order item not found with id: " + orderItemId));
+
+        item.getOrderItemState().deliver(item);
+
+        Order order = item.getOrder();
+        if (order == null) {
+            throw new IllegalStateException("Order item is not associated with an order");
+        }
+        order.setStatus(resolveOrderStatus(order));
+        return orderRepository.save(order);
+    }
+
+    private OrderStatus resolveOrderStatus(Order order) {
+        if (order.getItems() == null || order.getItems().isEmpty()) {
+            return OrderStatus.PENDING;
+        }
+
+        boolean allPending = order.getItems().stream().allMatch(item -> item.getStatus() == OrderItemStatus.PENDING);
+        boolean allConfirmed = order.getItems().stream().allMatch(item -> item.getStatus() == OrderItemStatus.CONFIRMED);
+        boolean allShipped = order.getItems().stream().allMatch(item -> item.getStatus() == OrderItemStatus.SHIPPED);
+        boolean allDelivered = order.getItems().stream().allMatch(item -> item.getStatus() == OrderItemStatus.DELIVERED);
+        boolean allCancelled = order.getItems().stream().allMatch(item -> item.getStatus() == OrderItemStatus.CANCELLED);
+        boolean allFailed = order.getItems().stream().allMatch(item -> item.getStatus()== OrderItemStatus.FAILED);
+        if (allCancelled) {
+            return OrderStatus.CANCELLED;
+        }
+        if (allDelivered) {
+            return OrderStatus.DELIVERED;
+        }
+        if (allShipped) {
+            return OrderStatus.SHIPPED;
+        }
+        if (allConfirmed) {
+            return OrderStatus.CONFIRMED;
+        }
+        if(allFailed){
+            return OrderStatus.FAILED;
+        }
+        return OrderStatus.PENDING;
     }
 
     public Order getOrderById(Long orderId) {

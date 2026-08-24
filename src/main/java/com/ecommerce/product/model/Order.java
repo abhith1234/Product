@@ -1,11 +1,5 @@
 package com.ecommerce.product.model;
 
-import com.ecommerce.product.orderstate.OrderState;
-import com.ecommerce.product.orderstate.PendingState;
-import com.ecommerce.product.orderstate.ConfirmedState;
-import com.ecommerce.product.orderstate.ShippedState;
-import com.ecommerce.product.orderstate.DeliveredState;
-import com.ecommerce.product.orderstate.CancelledState;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -24,36 +18,32 @@ public class Order extends Base{
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items;
 
-    @Transient
-    private OrderState orderState;
-
-    public Order() {
-        this.orderState = new PendingState();
-    }
-
-    @PostLoad
-    private void initOrderState() {
-        if (this.status == null) {
-            this.status = OrderStatus.PENDING;
+    @PrePersist
+    @PreUpdate
+    private void syncStatusFromItems() {
+        if (items == null || items.isEmpty()) {
+            if (this.status == null) {
+                this.status = OrderStatus.PENDING;
+            }
+            return;
         }
-        switch (this.status) {
-            case PENDING:
-                this.orderState = new PendingState();
-                break;
-            case CONFIRMED:
-                this.orderState = new ConfirmedState();
-                break;
-            case SHIPPED:
-                this.orderState = new ShippedState();
-                break;
-            case DELIVERED:
-                this.orderState = new DeliveredState();
-                break;
-            case CANCELLED:
-                this.orderState = new CancelledState();
-                break;
-            default:
-                this.orderState = new PendingState();
+
+        boolean allPending = items.stream().allMatch(item -> item.getStatus() == OrderItemStatus.PENDING);
+        boolean allConfirmed = items.stream().allMatch(item -> item.getStatus() == OrderItemStatus.CONFIRMED);
+        boolean allShipped = items.stream().allMatch(item -> item.getStatus() == OrderItemStatus.SHIPPED);
+        boolean allDelivered = items.stream().allMatch(item -> item.getStatus() == OrderItemStatus.DELIVERED);
+        boolean allCancelled = items.stream().allMatch(item -> item.getStatus() == OrderItemStatus.CANCELLED);
+
+        if (allCancelled) {
+            this.status = OrderStatus.CANCELLED;
+        } else if (allDelivered) {
+            this.status = OrderStatus.DELIVERED;
+        } else if (allShipped) {
+            this.status = OrderStatus.SHIPPED;
+        } else if (allConfirmed) {
+            this.status = OrderStatus.CONFIRMED;
+        } else {
+            this.status = OrderStatus.PENDING;
         }
     }
 }
