@@ -18,7 +18,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/images")
-@CrossOrigin(origins = "http://localhost:4101")
+//@CrossOrigin(origins = "http://localhost:4101")
 public class ImageUploadController {
     @Autowired
     private S3Presigner s3Presigner;
